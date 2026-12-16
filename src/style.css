@@ -1,0 +1,24 @@
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: "Helvetica Neue", Arial, sans-serif; }
+#scene { display: block; width: 100vw; height: 100vh; }
+#overlay {
+  position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center;
+  padding: 0 8vw; color: #e8e8e8; background: radial-gradient(ellipse at 30% 50%, rgba(0,0,0,.55), rgba(0,0,0,.92));
+  transition: opacity .6s;
+}
+#overlay.hidden { opacity: 0; pointer-events: none; }
+#overlay .kicker { letter-spacing: .3em; text-transform: uppercase; font-size: 12px; color: #9cff6a; margin: 0 0 12px; }
+#overlay h1 { font-size: clamp(56px, 11vw, 150px); line-height: .85; margin: 0; font-weight: 900; letter-spacing: -.04em; }
+#overlay h1 span { display: block; color: #ffe600; -webkit-text-stroke: 0; }
+#overlay .lede { max-width: 520px; font-size: 18px; line-height: 1.5; color: #c9c9c9; }
+#overlay .warning { max-width: 520px; font-size: 13px; color: #ffb3b3; border-left: 2px solid #ff4d4d; padding-left: 10px; }
+#overlay .actions { display: flex; gap: 12px; margin-top: 8px; opacity: .3; pointer-events: none; transition: opacity .4s; }
+#overlay.ready .actions { opacity: 1; pointer-events: auto; }
+#overlay button {
+  font: 700 15px/1 inherit; letter-spacing: .08em; text-transform: uppercase; padding: 16px 22px; cursor: pointer;
+  background: #ffe600; color: #000; border: 2px solid #ffe600;
+}
+#overlay button.ghost { background: transparent; color: #ffe600; }
+#overlay button:focus-visible { outline: 3px solid #9cff6a; outline-offset: 3px; }
+#overlay .keys { font-size: 12px; color: #888; margin-top: 18px; }
+#status { font-size: 13px; color: #9cff6a; min-height: 1em; }
+#hud { position: fixed; left: 14px; bottom: 12px; color: rgba(220,255,200,.55); font: 11px/1.4 ui-monospace, monospace; pointer-events: none; }

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Warehouse 1989 — A Rave Museum</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+    <section id="overlay" aria-live="polite">
+      <p class="kicker">A virtual rave museum · UK 1988–1994</p>
+      <h1>WAREHOUSE<span>1989</span></h1>
+      <p class="lede">Somewhere off the M25, after midnight. Find the archives hidden in the hall to tell the story of acid house and the free party movement.</p>
+      <p class="warning"><strong>Photosensitivity warning.</strong> This experience contains flashing lights and strobe effects.</p>
+      <p id="status">Loading the warehouse…</p>
+      <div class="actions">
+        <button id="enter">Enter the rave</button>
+        <button id="enter-safe" class="ghost">Enter without strobe</button>
+      </div>
+      <p class="keys">Mouse: look · WASD / ZQSD: walk · M: mute · Esc: pause</p>
+    </section>
+    <div id="hud">WASD walk · M mute · Esc pause</div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
