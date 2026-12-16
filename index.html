@@ -4,22 +4,96 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Warehouse 1989 — A Rave Museum</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ccircle cx=%2750%27 cy=%2750%27 r=%2746%27 fill=%27%23ffe600%27 stroke=%27%23000%27 stroke-width=%276%27/%3E%3Ccircle cx=%2736%27 cy=%2740%27 r=%276%27/%3E%3Ccircle cx=%2764%27 cy=%2740%27 r=%276%27/%3E%3Cpath d=%27M28 60 Q50 84 72 60%27 fill=%27none%27 stroke=%27%23000%27 stroke-width=%277%27/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
     <canvas id="scene"></canvas>
-    <section id="overlay" aria-live="polite">
-      <p class="kicker">A virtual rave museum · UK 1988–1994</p>
-      <h1>WAREHOUSE<span>1989</span></h1>
-      <p class="lede">Somewhere off the M25, after midnight. Find the archives hidden in the hall to tell the story of acid house and the free party movement.</p>
-      <p class="warning"><strong>Photosensitivity warning.</strong> This experience contains flashing lights and strobe effects.</p>
-      <p id="status">Loading the warehouse…</p>
-      <div class="actions">
-        <button id="enter">Enter the rave</button>
-        <button id="enter-safe" class="ghost">Enter without strobe</button>
-      </div>
-      <p class="keys">Mouse: look · WASD / ZQSD: walk · M: mute · Esc: pause</p>
-    </section>
+
+    <!-- Landing: a 1989 acid house flyer, front and back -->
+    <main id="overlay" aria-live="polite">
+      <svg class="sr-defs" aria-hidden="true" width="0" height="0">
+        <filter id="xerox"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch" /><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.55 0" /></filter>
+      </svg>
+
+      <section class="flyer front">
+        <div class="tape top-left"></div>
+        <p class="eyebrow">WR301D · A virtual museum of youth culture</p>
+        <h1 class="title">
+          <span class="line l1">ACIEEED!</span>
+          <span class="line l2">WARE<em>HOUSE</em></span>
+          <span class="line l3">1989</span>
+        </h1>
+        <svg class="smiley" viewBox="0 0 100 100" role="img" aria-label="Smiley face">
+          <circle cx="50" cy="50" r="46" />
+          <ellipse cx="36" cy="38" rx="5" ry="9" class="ink" />
+          <ellipse cx="64" cy="38" rx="5" ry="9" class="ink" />
+          <path d="M26 58 Q50 86 74 58" class="mouth" />
+        </svg>
+        <p class="lede">England, 1987–1994. Seven years from a holiday in Ibiza to a law against <q>repetitive beats</q>. Tonight you are inside the party.</p>
+
+        <div class="infoline">
+          <span class="phone" aria-hidden="true">☎</span>
+          <div>
+            <p class="small">Infoline · call on the night</p>
+            <p class="number">0898 · 1989 · 2200</p>
+            <p class="small">Meeting point: a service station off the M25. Follow the cars.</p>
+          </div>
+        </div>
+
+        <div class="ticket" aria-hidden="true">
+          <span>ADMIT ONE</span><span class="perf"></span><span>22:00 → 06:00</span>
+        </div>
+        <a class="scroll-hint" href="#rules">Flip the flyer ↓ the rules</a>
+      </section>
+
+      <section class="flyer back" id="rules">
+        <div class="tape top-right"></div>
+        <h2>The rules of the night</h2>
+        <ol class="rules">
+          <li><b>Walk in.</b> Mouse to look around, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> (or the arrows) to move. On an AZERTY keyboard the same keys are <kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd>.</li>
+          <li><b>Find the 12 archives.</b> Flyers, newspaper front pages, records and objects are hidden in the warehouse. They glow when you get close.</li>
+          <li><b>Read them.</b> Each archive opens a short exhibit card in English: a real document, a date, a source.</li>
+          <li><b>Follow the night.</b> The story runs from 22:00 to dawn in six zones. Two archives in each zone.</li>
+          <li><b>Reach dawn.</b> Find all 12 to unlock the last room: <i>How rave changed the UK</i>.</li>
+        </ol>
+
+        <h3>Six zones, one night</h3>
+        <ul class="timeline">
+          <li><time>22:00</time><span>The Infoline</span></li>
+          <li><time>23:00</time><span>From Ibiza to Shoom</span></li>
+          <li><time>00:30</time><span>Second Summer of Love</span></li>
+          <li><time>02:00</time><span>Orbital raves and the press</span></li>
+          <li><time>04:00</time><span>Free parties and Castlemorton</span></li>
+          <li><time>06:00</time><span>Dawn: the law of 1994</span></li>
+        </ul>
+
+        <h3>What each archive tells you</h3>
+        <ul class="lenses">
+          <li><b>Identity</b> Who danced, and why everybody shared one floor.</li>
+          <li><b>Aesthetics</b> The sound, the smiley, the clothes, the flyers.</li>
+          <li><b>Media</b> Pirate radio, tabloid panic, TV and Parliament.</li>
+          <li><b>Impact</b> Laws, policing, protest, and what rave left behind.</li>
+        </ul>
+
+        <p class="curator">Curators' note: every date, quote and number comes from our research dossier and is sourced. Where sources disagree, we say so. Full sources at the end of the visit.</p>
+
+        <p class="warning" role="note"><strong>Photosensitivity warning.</strong> This experience contains flashing lights and strobe effects. Choose “without strobe” if you are sensitive to flashes.</p>
+        <p id="status">Loading the warehouse…</p>
+        <div class="actions">
+          <button id="enter">Enter the rave</button>
+          <button id="enter-safe" class="ghost">Enter without strobe</button>
+        </div>
+        <footer>WR301D · T. Pavie · IUT de Troyes, BUT MMI · Matthieu Kremer &amp; Matthias Roton</footer>
+      </section>
+    </main>
+
+    <!-- Pause: shown when the pointer is released (Esc) -->
+    <div id="pause" hidden>
+      <p>Paused</p>
+      <button id="resume">Back to the dance floor</button>
+    </div>
+
     <div id="hud">WASD walk · M mute · Esc pause</div>
     <script type="module" src="./src/main.js"></script>
   </body>

@@ -13,6 +13,7 @@ const canvas = document.getElementById('scene');
 const overlay = document.getElementById('overlay');
 const status = document.getElementById('status');
 const hud = document.getElementById('hud');
+const pause = document.getElementById('pause');
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -47,6 +48,7 @@ function enter(withStrobe) {
   audio.start();
   audio.resume();
   overlay.classList.add('hidden');
+  pause.hidden = true;
   walk.lock();
 }
 
@@ -71,9 +73,15 @@ build()
     status.textContent = `Loading failed: ${error.message}`;
   });
 
+// After the first entry, Esc shows a small pause panel instead of the whole flyer.
 walk.controls.addEventListener('unlock', () => {
-  overlay.classList.remove('hidden');
+  pause.hidden = false;
   audio.pause();
+});
+document.getElementById('resume').addEventListener('click', () => {
+  pause.hidden = true;
+  audio.resume();
+  walk.lock();
 });
 addEventListener('keydown', (event) => {
   if (event.code === 'KeyM') hud.dataset.muted = String(audio.toggleMute());
