@@ -1,0 +1,11 @@
+# Assets bruts (trop lourds pour GitHub, > 100 Mo pour certains).
+# Les versions compressées pour le web iront dans public/ et seront suivies.
+assets/**
+!assets/sketchfab/
+!assets/sketchfab/CREDITS.md
+
+node_modules/
+dist/
+.DS_Store
+*.blend1
+.env*
