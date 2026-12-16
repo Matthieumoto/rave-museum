@@ -8,4 +8,4 @@ export const BOOTH = { x: -9.6, z: -6 };
 export const TRUSS_HEIGHT = 4.3;
 // The player cannot walk into the booth and speaker area.
 export const WALK = { minX: -7.4, maxX: 15.8, minZ: -11, maxZ: -0.9 };
-export const DANCEFLOOR = { minX: -6.8, maxX: 4.5, minZ: -10.4, maxZ: -1.6 };
+export const DANCEFLOOR = { minX: -6.6, maxX: 13.2, minZ: -10.6, maxZ: -1.4 };

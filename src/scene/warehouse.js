@@ -16,10 +16,11 @@ export async function createWarehouse() {
     node.material = node.material.clone();
     const material = node.material;
     if (/fenetre|window/i.test(material.name)) {
+      // Dirty glass: the night city shows through, the frames stay dark.
       material.color.copy(WINDOW_NIGHT);
-      material.emissive = new THREE.Color(0x0a1830);
-      material.emissiveIntensity = 0.6;
-      if (material.map) material.emissiveMap = material.map;
+      material.transparent = true;
+      material.opacity = 0.45;
+      material.depthWrite = false;
     } else {
       material.color.multiplyScalar(NIGHT_DIM * 6);
       material.envMapIntensity = 0.25;

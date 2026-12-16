@@ -22,7 +22,8 @@ function plywoodMaterial(repeat) {
 
 async function createBooth() {
   const booth = new THREE.Group();
-  const crateSpots = [[-0.55, -1.1], [-0.55, 0], [-0.55, 1.1], [0.15, -1.1], [0.15, 1.1]];
+  // One row of crates, flush under the table: nothing stands in front of the decks.
+  const crateSpots = [[-0.25, -1.05], [-0.25, 0], [-0.25, 1.05]];
   const crates = await Promise.all(crateSpots.map(([x, z], i) =>
     placeProp('ph_wooden_crate_02', { height: 0.96 }, [x, 0, z], FACE_HALL + (i % 2 ? 0.08 : -0.05))));
   booth.add(...crates);
@@ -44,19 +45,34 @@ async function createBooth() {
   return booth;
 }
 
+/** Footprint of a prop once rotated, so cabinets are stacked edge to edge, never inside each other. */
+function footprint(object) {
+  object.updateMatrixWorld(true);
+  return new THREE.Box3().setFromObject(object).getSize(new THREE.Vector3());
+}
+
 async function createSpeakerStack(z) {
   const stack = new THREE.Group();
-  const subHeight = 0.78;
-  const subWidth = 0.62;
-  const subs = [];
+  const SUB_HEIGHT = 0.7;
+  const TOP_HEIGHT = 0.9;
+  const GAP = 0.02;
+  const probe = await placeProp('subwoofer', { height: SUB_HEIGHT }, [0, 0, 0], FACE_HALL);
+  const subSize = footprint(probe);
+  const cells = [];
   for (let row = 0; row < 2; row += 1) {
-    for (let col = 0; col < 2; col += 1) {
-      subs.push(placeProp('subwoofer', { height: subHeight }, [0, row * subHeight, (col - 0.5) * subWidth], FACE_HALL));
-    }
+    for (let col = 0; col < 2; col += 1) cells.push([row, col]);
   }
-  const tops = [-0.5, 0.5].map((col) =>
-    placeProp('pa_speaker', { height: 0.82 }, [0, 2 * subHeight, col * subWidth], FACE_HALL - col * 0.15));
-  stack.add(...(await Promise.all([...subs, ...tops])));
+  const subs = await Promise.all(cells.map(([row, col]) => placeProp('subwoofer', { height: SUB_HEIGHT },
+    [0, row * (subSize.y + GAP), (col - 0.5) * (subSize.z + GAP)], FACE_HALL)));
+  const top = await placeProp('pa_speaker', { height: TOP_HEIGHT }, [0, 0, 0], FACE_HALL);
+  const topSize = footprint(top);
+  const topY = 2 * (subSize.y + GAP);
+  const tops = [-0.5, 0.5].map((col) => {
+    const cabinet = col < 0 ? top : top.clone(true);
+    cabinet.position.set(0, topY, col * (topSize.z + GAP));
+    return cabinet;
+  });
+  stack.add(...subs, ...tops);
   stack.position.set(BOOTH.x - 0.4, 0, z);
   return stack;
 }
@@ -99,12 +115,10 @@ async function createClutter() {
     placeProp('work_light', { height: 1.7 }, [9, 0, -0.9], Math.PI + 0.4),
     placeProp('ph_barrel_03', { height: 0.88 }, [11.5, 0, -10.8], 0.3),
     placeProp('ph_barrel_02', { height: 0.88 }, [12.2, 0, -10.6], 1.2),
-    placeProp('ph_metal_jerrycan', { height: 0.47 }, [-8.2, 0, -10.9], 0.9),
-    placeProp('ph_cardboard_box_01', { height: 0.4 }, [-8.4, 0, -1.2], 0.2),
-    placeProp('ph_plastic_crate_01', { height: 0.3 }, [-8.9, 0, -4.1], 0.1),
+    placeProp('ph_metal_jerrycan', { height: 0.47 }, [-10.8, 0, -10.9], 0.9),
+    placeProp('ph_cardboard_box_01', { height: 0.4 }, [-10.6, 0, -1.4], 0.2),
     placeProp('ph_trashbag', { height: 0.55 }, [15.4, 0, -11], 0),
     placeProp('ph_metal_trash_can', { height: 0.9 }, [15.6, 0, -1.2], 0.6),
-    placeProp('ph_modular_electric_cables', { width: 3 }, [-7.8, 0, -6], 0),
   ]);
   const group = new THREE.Group();
   group.add(...props);

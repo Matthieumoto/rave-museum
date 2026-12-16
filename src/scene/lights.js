@@ -52,11 +52,16 @@ function createMovingHeadRig(heads, scene) {
   });
 }
 
-function createLasers(scene) {
+/**
+ * A laser bank: a fan of thin beams. Beams run along the group's +X.
+ * @param {{ position: number[], yaw: number, colour: THREE.Color }} options
+ */
+function createLasers(scene, { position, yaw, colour }) {
   const group = new THREE.Group();
-  group.position.set(BOOTH.x + 0.3, 1.35, BOOTH.z);
+  group.position.set(...position);
+  group.rotation.y = yaw;
   const material = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(0.1, 1.6, 0.25), transparent: true, opacity: 0.6,
+    color: colour, transparent: true, opacity: 0.6,
     blending: THREE.AdditiveBlending, depthWrite: false,
   });
   const geometry = new THREE.CylinderGeometry(0.006, 0.012, LASER_LENGTH, 6, 1, true);
@@ -74,9 +79,10 @@ function createLasers(scene) {
 
 function createWashes(scene) {
   const spots = [[BOOTH.x + 0.5, 2.2, BOOTH.z - 3.3], [BOOTH.x + 0.5, 2.2, BOOTH.z + 3.3],
-    [2, 4.6, HALL.minZ + 1], [2, 4.6, HALL.maxZ - 1]];
+    [2, 4.6, HALL.minZ + 1], [2, 4.6, HALL.maxZ - 1],
+    [10, 4.6, HALL.minZ + 1], [10, 4.6, HALL.maxZ - 1], [15, 3.5, HALL.centreZ]];
   return spots.map((position, i) => {
-    const light = new THREE.PointLight(WASH_COLOURS[i], 0, 16, 1.4);
+    const light = new THREE.PointLight(WASH_COLOURS[i % WASH_COLOURS.length], 0, 16, 1.4);
     light.position.set(...position);
     scene.add(light);
     return light;
@@ -106,15 +112,15 @@ function smokeTexture() {
 
 function createSmoke(scene) {
   const texture = smokeTexture();
-  return Array.from({ length: 26 }, () => {
+  return Array.from({ length: 48 }, () => {
     const material = new THREE.SpriteMaterial({
-      map: texture, color: 0x8899bb, transparent: true, opacity: 0.05, depthWrite: false,
+      map: texture, color: 0x8899bb, transparent: true, opacity: 0.08, depthWrite: false,
     });
     const sprite = new THREE.Sprite(material);
     const s = 4 + Math.random() * 5;
     sprite.scale.set(s, s * 0.6, 1);
     sprite.position.set(
-      THREE.MathUtils.lerp(DANCEFLOOR.minX - 2, DANCEFLOOR.maxX + 4, Math.random()),
+      THREE.MathUtils.lerp(DANCEFLOOR.minX - 2, HALL.maxX, Math.random()),
       0.8 + Math.random() * 3.2,
       THREE.MathUtils.lerp(HALL.minZ + 1, HALL.maxZ - 1, Math.random()),
     );
@@ -130,18 +136,25 @@ function createSmoke(scene) {
  * @param {THREE.Object3D[]} movingHeads
  */
 export function createLightRig(scene, movingHeads) {
-  scene.add(new THREE.AmbientLight(0x1a2036, 0.35));
+  scene.add(new THREE.AmbientLight(0x1a2036, 0.6));
   const entrance = new THREE.PointLight(0xff9a40, 6, 9, 1.6);
   entrance.position.set(14.5, 3.2, HALL.centreZ);
   scene.add(entrance);
 
   const heads = createMovingHeadRig(movingHeads, scene);
-  const lasers = createLasers(scene);
+  // Front bank fires from the booth towards the crowd; the back bank answers from the entrance.
+  const laserBanks = [
+    createLasers(scene, { position: [BOOTH.x + 0.3, 1.35, BOOTH.z], yaw: 0, colour: new THREE.Color(0.1, 1.6, 0.25) }),
+    createLasers(scene, { position: [HALL.maxX - 0.6, 3.6, HALL.centreZ], yaw: Math.PI, colour: new THREE.Color(1.6, 0.1, 0.35) }),
+  ];
   const washes = createWashes(scene);
   const smoke = createSmoke(scene);
-  const strobe = new THREE.PointLight(0xffffff, 0, 40, 1.2);
-  strobe.position.set(-2, TRUSS_HEIGHT + 0.5, HALL.centreZ);
-  scene.add(strobe);
+  const strobes = [-2, 9].map((x) => {
+    const light = new THREE.PointLight(0xffffff, 0, 40, 1.2);
+    light.position.set(x, TRUSS_HEIGHT + 0.5, HALL.centreZ);
+    scene.add(light);
+    return light;
+  });
   const target = new THREE.Vector3();
   const washColour = new THREE.Color();
   const smokeMinX = DANCEFLOOR.minX - 2;
@@ -176,20 +189,25 @@ export function createLightRig(scene, movingHeads) {
         h.spot.intensity = 70 * on;
       });
 
-      const lasersOn = section >= 4 && section < 12;
-      lasers.group.visible = lasersOn;
-      if (lasersOn) {
-        const sweep = Math.sin(beat * Math.PI * 0.25);
-        lasers.beams.forEach((beam) => {
-          beam.rotation.set(0, beam.userData.spread + sweep * 0.25, 0.04 + 0.12 * Math.sin(beat * 0.5 + beam.userData.spread * 3));
+      // Front lasers in bars 4-11, back lasers in bars 8-15: they overlap at the peak.
+      laserBanks.forEach((bank, b) => {
+        const on = b === 0 ? section >= 4 && section < 12 : section >= 8;
+        bank.group.visible = on;
+        if (!on) return;
+        const sweep = Math.sin(beat * Math.PI * 0.25 + b * 1.3);
+        const tilt = b === 0 ? 0.04 : -0.1; // the back bank hangs high, so it aims down at the crowd
+        bank.beams.forEach((beam) => {
+          beam.rotation.set(0, beam.userData.spread + sweep * 0.25,
+            tilt + 0.12 * Math.sin(beat * 0.5 + beam.userData.spread * 3));
         });
-        lasers.material.opacity = 0.4 + 0.3 * kick;
-      }
+        bank.material.opacity = 0.4 + 0.3 * kick;
+      });
 
-      washes.forEach((light, i) => { light.intensity = (i < 2 ? 22 : 14) * (0.25 + 0.75 * kick); });
+      washes.forEach((light, i) => { light.intensity = (i < 2 ? 26 : 18) * (0.3 + 0.7 * kick); });
 
       const strobeOn = strobeEnabled && section >= 8 && section < 10;
-      strobe.intensity = strobeOn && (beat * 4) % 1 < 0.12 ? 900 : 0;
+      const flash = strobeOn && (beat * 4) % 1 < 0.12 ? 900 : 0;
+      strobes.forEach((light) => { light.intensity = flash; });
 
       washColour.setHex(WASH_COLOURS[bar % WASH_COLOURS.length]);
       smoke.forEach((sprite) => {

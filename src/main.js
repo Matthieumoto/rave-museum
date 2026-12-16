@@ -3,6 +3,7 @@ import { createWarehouse } from './scene/warehouse.js';
 import { createStage } from './scene/stage.js';
 import { createLightRig } from './scene/lights.js';
 import { createCrowd } from './scene/crowd.js';
+import { createCity } from './scene/city.js';
 import { createAudio } from './scene/audio.js';
 import { START } from './scene/layout.js';
 import { createWalkControls } from './controls.js';
@@ -23,7 +24,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x020306);
 scene.fog = new THREE.FogExp2(0x05070d, 0.045);
 
-const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 120);
+const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 400);
 camera.position.set(...START.position);
 camera.lookAt(...START.lookAt);
 
@@ -36,7 +37,7 @@ let crowd = null;
 
 async function build() {
   const [warehouse, stage] = await Promise.all([createWarehouse(), createStage()]);
-  scene.add(warehouse, stage.group);
+  scene.add(createCity(), warehouse, stage.group);
   lights = createLightRig(scene, stage.movingHeads);
   crowd = await createCrowd(scene);
 }
