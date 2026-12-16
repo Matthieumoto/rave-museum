@@ -94,7 +94,37 @@
       <button id="resume">Back to the dance floor</button>
     </div>
 
-    <div id="hud">WASD walk · M mute · Esc pause</div>
+    <!-- Hunt UI -->
+    <div id="counter" hidden><span id="counter-found">0</span>/<span id="counter-total">12</span> archives</div>
+    <div id="prompt" hidden><kbd>E</kbd> or click to read <b id="prompt-title"></b></div>
+
+    <article id="card" hidden aria-modal="true" role="dialog" aria-labelledby="card-title">
+      <div class="card-art"><img id="card-image" alt="" /></div>
+      <div class="card-text">
+        <p class="card-meta"><span id="card-zone"></span> · <span id="card-lens"></span></p>
+        <h2 id="card-title"></h2>
+        <p id="card-date" class="card-date"></p>
+        <div id="card-body"></div>
+        <blockquote id="card-quote" hidden><p id="card-quote-text"></p><cite id="card-quote-who"></cite></blockquote>
+        <p class="card-source">Source: <span id="card-source"></span></p>
+        <button id="card-close">Back to the party <kbd>E</kbd></button>
+      </div>
+    </article>
+
+    <section id="dawn" hidden aria-modal="true" role="dialog" aria-labelledby="dawn-title">
+      <div class="dawn-inner">
+        <p class="eyebrow">06:00 · All 12 archives found · The last room</p>
+        <h2 id="dawn-title"></h2>
+        <p id="dawn-thesis" class="dawn-thesis"></p>
+        <dl id="dawn-points"></dl>
+        <p id="dawn-today" class="dawn-today"></p>
+        <h3>Sources</h3>
+        <ul id="dawn-sources"></ul>
+        <button id="dawn-close">Keep dancing</button>
+      </div>
+    </section>
+
+    <div id="hud">WASD walk · E read · M mute · Esc pause</div>
     <script type="module" src="./src/main.js"></script>
   </body>
 </html>

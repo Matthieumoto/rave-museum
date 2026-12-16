@@ -4,6 +4,8 @@ import { createStage } from './scene/stage.js';
 import { createLightRig } from './scene/lights.js';
 import { createCrowd } from './scene/crowd.js';
 import { createCity } from './scene/city.js';
+import { createHunt } from './archives/hunt.js';
+import { createHuntUI } from './archives/ui.js';
 import { createAudio } from './scene/audio.js';
 import { START } from './scene/layout.js';
 import { createWalkControls } from './controls.js';
@@ -35,12 +37,42 @@ const audio = createAudio();
 const timer = new THREE.Timer();
 let lights = null;
 let crowd = null;
+let hunt = null;
+const huntUI = createHuntUI();
+let entered = false;
+let dawnShown = false;
 
 async function build() {
   const [warehouse, stage] = await Promise.all([createWarehouse(), createStage()]);
   scene.add(createCity(), warehouse, stage.group);
   lights = createLightRig(scene, stage.movingHeads);
   crowd = await createCrowd(scene);
+  hunt = createHunt(scene, camera, {
+    onNear: (archive) => huntUI.near(archive),
+    onProgress: (found, total) => huntUI.progress(found, total),
+    onOpen: (archive, image) => {
+      huntUI.openCard(archive, image);
+      walk.controls.unlock(); // free the mouse to read; the unlock handler skips the pause panel
+    },
+  });
+}
+
+/** Open the last room once, when every archive is found. @returns {boolean} */
+function maybeDawn() {
+  if (!hunt || hunt.found !== hunt.total || dawnShown) return false;
+  dawnShown = true;
+  pause.hidden = true;
+  huntUI.openDawn();
+  return true;
+}
+
+/** Leave a card or the dawn room and go back to walking. */
+function backToParty() {
+  huntUI.closeCard();
+  huntUI.closeDawn();
+  if (maybeDawn()) return;
+  audio.resume();
+  walk.lock();
 }
 
 function enter(withStrobe) {
@@ -49,6 +81,8 @@ function enter(withStrobe) {
   audio.resume();
   overlay.classList.add('hidden');
   pause.hidden = true;
+  entered = true;
+  huntUI.showCounter();
   walk.lock();
 }
 
@@ -59,6 +93,7 @@ function frame() {
   walk.update(delta);
   lights?.update(audio.beat(time), delta);
   crowd?.update(delta);
+  if (entered && !huntUI.cardOpen) hunt?.update(time);
   post.render(time);
 }
 
@@ -75,16 +110,37 @@ build()
 
 // After the first entry, Esc shows a small pause panel instead of the whole flyer.
 walk.controls.addEventListener('unlock', () => {
+  if (huntUI.cardOpen || huntUI.dawnOpen) return; // reading, not pausing
+  pause.hidden = false;
+  audio.pause();
+});
+document.getElementById('card-close').addEventListener('click', backToParty);
+document.getElementById('dawn-close').addEventListener('click', backToParty);
+canvas.addEventListener('click', () => { if (walk.controls.isLocked && !huntUI.cardOpen) hunt?.tryOpen(); });
+// A refused re-lock (e.g. too soon after Esc) must not leave the player stuck without a panel.
+document.addEventListener('pointerlockerror', () => {
+  if (!entered || huntUI.cardOpen || huntUI.dawnOpen) return;
   pause.hidden = false;
   audio.pause();
 });
 document.getElementById('resume').addEventListener('click', () => {
+  if (maybeDawn()) return;
   pause.hidden = true;
   audio.resume();
   walk.lock();
 });
 addEventListener('keydown', (event) => {
   if (event.code === 'KeyM') hud.dataset.muted = String(audio.toggleMute());
+  if (event.code === 'Escape' && huntUI.cardOpen) {
+    huntUI.closeCard();
+    if (maybeDawn()) return;
+    pause.hidden = false;
+    audio.pause();
+    return;
+  }
+  if (event.code !== 'KeyE' || event.repeat || !entered) return;
+  if (huntUI.cardOpen) backToParty();
+  else if (!huntUI.dawnOpen && pause.hidden) hunt?.tryOpen();
 });
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
@@ -94,4 +150,4 @@ addEventListener('resize', () => {
 });
 renderer.setAnimationLoop(frame);
 
-if (import.meta.env.DEV) window.__rave = { camera, scene, renderer };
+if (import.meta.env.DEV) window.__rave = { camera, scene, renderer, THREE, get hunt() { return hunt; } };
