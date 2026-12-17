@@ -15,4 +15,4 @@ Les fichiers bruts (environ 400 Mo) ne sont pas dans le dépôt. Pour les récup
 1. Poly Haven : lancer le script de téléchargement : `python3 tools/fetch_polyhaven.py assets`.
 2. Sketchfab : télécharger les modèles listés dans `CREDITS.md` (GLB) dans `assets/sketchfab/`.
 
-Dépôt privé : la musique d'époque est protégée par le droit d'auteur.
+La musique d'époque n'est pas incluse dans le dépôt : elle est protégée par le droit d'auteur.
