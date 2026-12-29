@@ -128,9 +128,14 @@ function frame() {
   post.render(time, delta);
 }
 
+THREE.DefaultLoadingManager.onProgress = (_url, loaded, total) => {
+  if (!overlay.classList.contains('ready')) status.textContent = `Loading the warehouse… ${Math.round((loaded / total) * 100)}%`;
+};
+
 build()
   .then(() => {
-    status.textContent = '';
+    // Looking around needs a mouse that the page can hold: say so instead of failing on a phone.
+    status.textContent = canvas.requestPointerLock ? '' : 'This museum needs a computer with a mouse and a keyboard.';
     overlay.classList.add('ready');
     document.getElementById('enter').addEventListener('click', () => enter(true));
     document.getElementById('enter-safe').addEventListener('click', () => enter(false));

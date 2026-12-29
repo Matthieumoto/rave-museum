@@ -2,7 +2,7 @@ import { Color } from 'three';
 
 // 1988-1994 wardrobe. Two scanned bodies, but every clone gets its own clothes, skin and hair.
 export const PATTERN = { plain: 0, smiley: 1, tieDye: 2, stripes: 3, dungarees: 4, vest: 5 };
-const FLUO = ['#ffe100', '#ff2e88', '#12c8c0', '#ff7a14', '#86e01e', '#7b3cff'];
+const FLUO = ['#ffe100', '#ff2e88', '#12c8c0', '#ff7a14', '#86e01e', '#6433c9'];
 const BASICS = ['#f2f2ee', '#17171a', '#d9d4c5', '#1f3fae', '#b91f26', '#2d6b46'];
 const DARKS = ['#141416', '#20222b', '#3a3d46', '#3b2f27', '#1d2f52'];
 const LIGHTS = ['#cfc9b8', '#8f8a7c', '#d8d8d8'];
@@ -35,7 +35,7 @@ export function randomLook(random) {
   if (pattern === PATTERN.smiley) { top = random.pick(['#f4f4f0', '#141416', '#f4f4f0', '#ff2e88']); accent = '#ffe100'; }
   if (pattern === PATTERN.stripes) { top = random.pick(['#f2f2ee', '#1f3fae', '#17171a']); accent = random.pick(['#b91f26', '#ff7a14', '#12c8c0', '#f2f2ee']); }
   if (pattern === PATTERN.vest) { top = random.pick(['#17171a', '#f2f2ee', '#3a3d46']); accent = random.pick(['#ff6a00', '#d8ff1a']); }
-  if (pattern === PATTERN.dungarees) { bottom = random.pick(['#2f4a78', '#26375c', '#d9d4c5', '#7b3cff']); accent = bottom; }
+  if (pattern === PATTERN.dungarees) { bottom = random.pick(['#2f4a78', '#26375c', '#d9d4c5', '#46347e']); accent = bottom; }
   const hair = random.pick(HAIR);
   return {
     pattern, top: linear(top), accent: linear(accent), bottom: bottom && linear(bottom),

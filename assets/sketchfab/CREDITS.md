@@ -14,5 +14,8 @@
 | manuel_animated_001_-_3d_dancing_man.glb | Manuel Animated 001 - 3D Dancing Man | Renderpeople | https://sketchfab.com/3d-models/e65e0fef4e0743868c8d5bff36d61116 |
 | sophia_animated_003_-_animated_3d_woman.glb | Sophia Animated 003 - Animated 3D Woman | Renderpeople | https://sketchfab.com/3d-models/dc448c3be0e74f96a55fb475a13433cf |
 
+Modifications (décembre 2026) : la plupart des modèles ont été simplifiés et compressés pour le web, et le hangar a perdu ses chaises, sa palette et une partie de ses gravats.
+Les deux scans Renderpeople gardent leur forme ; leurs vêtements sont recolorés à l'affichage, et leurs danses sont en partie réécrites. `PA concert speaker` n'est plus affiché.
+
 Les modèles Renderpeople portent la mention « NoAI » : ne pas les utiliser pour entraîner une IA.
 Textures, HDRI et modèles Poly Haven : CC0 (https://polyhaven.com).

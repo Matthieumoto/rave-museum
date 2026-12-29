@@ -6,7 +6,7 @@ export const HALL = { minX: -11.6, maxX: 16.2, minZ: -11.4, maxZ: -0.5, centreZ:
 export const WALLS = { minX: -12.2, maxX: 16.7, minZ: -11.88, maxZ: 0.1, minY: 0, maxY: 6 };
 export const EYE_HEIGHT = 1.7;
 export const START = { position: [14.5, EYE_HEIGHT, -6], lookAt: [-10, 1.8, -6] };
-export const BOOTH = { x: -9.6, z: -6, djX: -10.75, top: 1.02 };
+export const BOOTH = { x: -9.6, z: -6, djX: -10.47, top: 1.02 };
 // Lighting truss across the hall: beam underside, towers at both ends, moving heads underneath.
 export const TRUSS = { x: -7.4, height: 4.3, section: 0.3, towers: [-11.15, -0.65], heads: [-10, -8.4, -6.8, -5.2, -3.6, -2] };
 // The player can come right up to the booth, but not behind it.

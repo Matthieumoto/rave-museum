@@ -118,7 +118,7 @@ function hazeMaterial(heads, glows, noise) {
         light += uKeyColour * shafts * stride * 0.16;
 
         float through = exp(-DENSITY * mist * stride);
-        light += (vec3(0.006, 0.008, 0.016) + vec3(0.55) * uFlash) * (1.0 - through);
+        light += (vec3(0.006, 0.008, 0.016) + vec3(0.09) * uFlash) * (1.0 - through);
         gl_FragColor = vec4(light, through);
       }`,
   });
@@ -158,10 +158,9 @@ function compositeMaterial(noise) {
       /** Puddles: follow the mirrored ray on screen until it meets something. */
       vec3 reflection(vec3 at, vec3 ray, float wobble) {
         vec3 mirrored = normalize(vec3(ray.x + wobble, -ray.y, ray.z + wobble * 0.7));
-        float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
         float t = 0.06; float before = 0.0; vec2 last = vec2(-1.0);
         for (int i = 0; i < 22; i++) {
-          t *= 1.27 + 0.06 * jitter;
+          t *= 1.29;
           vec3 p = at + mirrored * t;
           vec4 clip = uViewProjection * vec4(p, 1.0);
           if (clip.w <= 0.0) break;

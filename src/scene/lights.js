@@ -70,7 +70,7 @@ export function createLightRig(scene, { movingHeads, smiley, noise }) {
     point(0xffffff, 15, 1.4, TRUSS.x - 0.7, 4.2, BOOTH.z - 3.3), point(0xffffff, 15, 1.4, TRUSS.x - 0.7, 4.2, BOOTH.z + 3.3),
     point(0xffffff, 16, 1.4, 4, 4.7, HALL.minZ + 1.2), point(0xffffff, 16, 1.4, 4, 4.7, HALL.maxZ - 1.2),
   ];
-  const neon = point(SMILEY_YELLOW, 9, 1.4, WALLS.minX + 0.7, 3, BOOTH.z);
+  const neon = point(SMILEY_YELLOW, 9, 1.4, BOOTH.x - 0.4, 2.7, BOOTH.z); // in front of the DJ, or their face stays black
   const strobe = point(0xffffff, 40, 1.1, 1, 5.2, HALL.centreZ);
   const backlight = createBacklight(scene);
   const spots = movingHeads.map((head) => {
@@ -94,7 +94,7 @@ export function createLightRig(scene, { movingHeads, smiley, noise }) {
   // What the haze needs to know, read by post.js. Colours are the light scattered per metre.
   const haze = {
     heads: movingHeads.map((head) => ({ origin: head.origin, direction: head.direction, colour: new THREE.Color(), length: 10 })),
-    glows: [...washes, neon, entrance].map((light) => ({ origin: light.position, colour: new THREE.Color() })),
+    glows: [...washes, smiley, entrance].map((lamp) => ({ origin: lamp.position, colour: new THREE.Color() })),
     key: { light: backlight, colour: new THREE.Color() },
     flash: 0,
   };
@@ -195,16 +195,16 @@ export function createLightRig(scene, { movingHeads, smiley, noise }) {
       const buzz = 0.96 + 0.04 * Math.sin(time * 47);
       const glow = { drop: 0.55 + 0.45 * kick, groove: 0.6 + 0.2 * kick, breakdown: 1, build: 0.75 }[show.section];
       neonLevel += (glow * buzz - neonLevel) * ease(20);
-      neon.intensity = 9 * neonLevel;
+      neon.intensity = 5 * neonLevel;
       smiley.material.color.copy(SMILEY_YELLOW).multiplyScalar(5.5 * neonLevel);
-      haze.glows[washes.length].colour.copy(SMILEY_YELLOW).multiplyScalar(0.55 * neonLevel);
+      haze.glows[washes.length].colour.copy(SMILEY_YELLOW).multiplyScalar(0.34 * neonLevel);
       haze.glows[washes.length + 1].colour.copy(entrance.color).multiplyScalar(0.4);
 
       // Two bars of strobe in the middle of the drop, never in the first one: people need a warning.
       const strobing = strobeEnabled && show.bar >= BARS_PER_PHRASE && show.section === 'drop'
         && show.phraseBar >= 4 && show.phraseBar < 6;
-      haze.flash = strobing && (beat * 4) % 1 < 0.16 ? 1 : 0;
-      strobe.intensity = 420 * haze.flash;
+      haze.flash = strobing && (beat * 2) % 1 < 0.14 ? 1 : 0; // four flashes a second, soft enough to still see the room
+      strobe.intensity = 55 * haze.flash;
 
       mood.rim.copy(backlight.color).multiplyScalar(0.9 * backLevel);
       mood.blacklight = show.section === 'breakdown' ? 0.5 : 0.08 + 0.1 * kick;
