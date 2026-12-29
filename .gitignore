@@ -14,3 +14,4 @@ dist/
 public/hdri/
 public/textures/*
 !public/textures/plywood/
+!public/textures/outfits/

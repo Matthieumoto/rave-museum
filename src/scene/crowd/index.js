@@ -56,7 +56,8 @@ export async function createCrowd(scene, { boxes, keepClear, decks }) {
   const random = createRandom(SEED);
   const gltfs = await Promise.all(BODIES.map((name) => loadModel(name)));
   const masks = await Promise.all(BODIES.map((name) =>
-    textureLoader.loadAsync(`${import.meta.env.BASE_URL}textures/outfits/${name}.png`)));
+    textureLoader.loadAsync(`${import.meta.env.BASE_URL}textures/outfits/${name}.png`)
+      .catch(() => { throw new Error(`Could not load the outfits of "${name}"`); })));
   masks.forEach((mask) => { mask.flipY = false; mask.generateMipmaps = false; mask.minFilter = THREE.LinearFilter; });
 
   const captures = new Map();

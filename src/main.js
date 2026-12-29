@@ -128,12 +128,15 @@ function frame() {
   post.render(time, delta);
 }
 
+let loading = true;
 THREE.DefaultLoadingManager.onProgress = (_url, loaded, total) => {
-  if (!overlay.classList.contains('ready')) status.textContent = `Loading the warehouse… ${Math.round((loaded / total) * 100)}%`;
+  if (!loading) return; // never write over an error message
+  status.textContent = loaded < total ? `Loading the warehouse… ${Math.round((loaded / total) * 100)}%` : 'Setting up the party…';
 };
 
 build()
   .then(() => {
+    loading = false;
     // Looking around needs a mouse that the page can hold: say so instead of failing on a phone.
     status.textContent = canvas.requestPointerLock ? '' : 'This museum needs a computer with a mouse and a keyboard.';
     overlay.classList.add('ready');
@@ -141,6 +144,7 @@ build()
     document.getElementById('enter-safe').addEventListener('click', () => enter(false));
   })
   .catch((error) => {
+    loading = false;
     status.textContent = `Loading failed: ${error.message}`;
   });
 
