@@ -1,225 +1,213 @@
 import * as THREE from 'three';
-import { BOOTH, DANCEFLOOR, HALL, TRUSS_HEIGHT } from './layout.js';
+import { BOOTH, HALL, TRUSS, WALLS } from './layout.js';
+import { createLasers, distanceToWall } from './lasers.js';
+import { BARS_PER_PHRASE, kickAt, showAt } from './show.js';
 
-const BEAM_LENGTH = 9;
-const LASER_LENGTH = 30;
-const LASER_COUNT = 13;
-const WASH_COLOURS = [0xff1a8c, 0x2a5cff, 0x7a1aff, 0x00d0ff];
-const BEAM_COLOURS = [0xffffff, 0xff2a9a, 0x30a0ff, 0xffd040];
+const LASERS_PER_BANK = 11;
+// One mood per 16-bar phrase: [behind the DJ, washes, moving heads, lasers]
+const PALETTES = [
+  [0x4a7bff, 0xff1a8c, 0xff5ab4, 0x2cff50],
+  [0xff2f6a, 0x5a24ff, 0x38b6ff, 0x18e0ff],
+  [0x18c8a8, 0x2a5cff, 0xffc02e, 0xff2050],
+  [0xff7a1a, 0xd01aff, 0x9d6bff, 0x2cff50],
+].map((row) => row.map((hex) => new THREE.Color(hex)));
+const UV = new THREE.Color(0x5a18ff);
+const WHITE = new THREE.Color(0xffffff);
+const SMILEY_YELLOW = new THREE.Color(1, 0.72, 0.02);
 
-/** Soft volumetric cone: brighter at the source, fading with distance and at the edges. */
-function beamMaterial(colour) {
-  return new THREE.ShaderMaterial({
-    uniforms: { uColour: { value: new THREE.Color(colour) }, uIntensity: { value: 0.5 } },
-    vertexShader: /* glsl */`
-      varying float vAlong; varying vec3 vNormal; varying vec3 vView;
-      uniform float uLength;
-      void main() {
-        vAlong = position.z / ${BEAM_LENGTH.toFixed(1)};
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        vView = -mv.xyz; vNormal = normalize(normalMatrix * normal);
-        gl_Position = projectionMatrix * mv;
-      }`,
-    fragmentShader: /* glsl */`
-      uniform vec3 uColour; uniform float uIntensity;
-      varying float vAlong; varying vec3 vNormal; varying vec3 vView;
-      void main() {
-        float edge = pow(abs(dot(normalize(vView), normalize(vNormal))), 2.0);
-        float fade = pow(1.0 - clamp(vAlong, 0.0, 1.0), 1.6);
-        gl_FragColor = vec4(uColour * uIntensity * edge * fade, 1.0);
-      }`,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-  });
-}
+/** Where each moving head points, one choreography per section of the music. */
+const HEAD_MOVES = {
+  drop(i, side, beat, out) {
+    const t = beat * Math.PI / 8;
+    out.set(2.5 + 6.5 * Math.sin(t + i * 0.45), 0, HALL.centreZ + side * (2.2 + 3.4 * Math.cos(t * 2)));
+  },
+  groove(i, side, beat, out) {
+    const t = beat * Math.PI / 16 + i * 1.05;
+    out.set(1 + 5 * Math.sin(t), 0, HALL.centreZ + 4 * Math.cos(t * 1.3));
+  },
+  breakdown(i, side, beat, out) {
+    out.set(TRUSS.x + 9 + 1.2 * Math.sin(beat * 0.2 + i), 4.6, HALL.centreZ + side * 7);
+  },
+  build(i, side, beat, out, progress) {
+    const spread = 4.5 * (1 - progress);
+    const t = beat * Math.PI * (0.25 + 0.5 * progress);
+    out.set(0.5 + spread * Math.sin(t + i), 0, HALL.centreZ + spread * Math.cos(t + i));
+  },
+};
 
-function beamGeometry(radius) {
-  const geometry = new THREE.ConeGeometry(radius, BEAM_LENGTH, 40, 1, true);
-  geometry.translate(0, -BEAM_LENGTH / 2, 0);
-  geometry.rotateX(-Math.PI / 2); // apex at origin, opening along +Z so lookAt() aims it
-  return geometry;
-}
-
-function createMovingHeadRig(heads, scene) {
-  return heads.map((head, i) => {
-    const origin = head.position.clone().add(new THREE.Vector3(0, -0.4, 0));
-    const material = beamMaterial(BEAM_COLOURS[i % BEAM_COLOURS.length]);
-    const beam = new THREE.Mesh(beamGeometry(0.55), material);
-    beam.position.copy(origin);
-    const spot = new THREE.SpotLight(BEAM_COLOURS[i % BEAM_COLOURS.length], 60, 18, 0.16, 0.5, 1.6);
-    spot.position.copy(origin);
-    scene.add(beam, spot, spot.target);
-    return { beam, spot, material, phase: i * 1.7, colour: new THREE.Color() };
-  });
-}
-
-/**
- * A laser bank: a fan of thin beams. Beams run along the group's +X.
- * @param {{ position: number[], yaw: number, colour: THREE.Color }} options
- */
-function createLasers(scene, { position, yaw, colour }) {
-  const group = new THREE.Group();
-  group.position.set(...position);
-  group.rotation.y = yaw;
-  const material = new THREE.MeshBasicMaterial({
-    color: colour, transparent: true, opacity: 0.6,
-    blending: THREE.AdditiveBlending, depthWrite: false,
-  });
-  const geometry = new THREE.CylinderGeometry(0.006, 0.012, LASER_LENGTH, 6, 1, true);
-  geometry.translate(0, LASER_LENGTH / 2, 0);
-  geometry.rotateZ(-Math.PI / 2); // beams run along +X, towards the crowd
-  const beams = Array.from({ length: LASER_COUNT }, (_, i) => {
-    const beam = new THREE.Mesh(geometry, material);
-    beam.userData.spread = (i / (LASER_COUNT - 1) - 0.5) * 1.1;
-    group.add(beam);
-    return beam;
-  });
-  scene.add(group);
-  return { group, beams, material };
-}
-
-function createWashes(scene) {
-  const spots = [[BOOTH.x + 0.5, 2.2, BOOTH.z - 3.3], [BOOTH.x + 0.5, 2.2, BOOTH.z + 3.3],
-    [2, 4.6, HALL.minZ + 1], [2, 4.6, HALL.maxZ - 1],
-    [10, 4.6, HALL.minZ + 1], [10, 4.6, HALL.maxZ - 1], [15, 3.5, HALL.centreZ]];
-  return spots.map((position, i) => {
-    const light = new THREE.PointLight(WASH_COLOURS[i % WASH_COLOURS.length], 0, 16, 1.4);
-    light.position.set(...position);
-    scene.add(light);
-    return light;
-  });
-}
-
-/** Soft smoke texture drawn once on a canvas. */
-function smokeTexture() {
-  const size = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  for (let i = 0; i < 40; i += 1) {
-    const x = size * (0.25 + Math.random() * 0.5);
-    const y = size * (0.25 + Math.random() * 0.5);
-    const r = size * (0.12 + Math.random() * 0.25);
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, 'rgba(255,255,255,0.10)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, size, size);
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
-function createSmoke(scene) {
-  const texture = smokeTexture();
-  return Array.from({ length: 48 }, () => {
-    const material = new THREE.SpriteMaterial({
-      map: texture, color: 0x8899bb, transparent: true, opacity: 0.08, depthWrite: false,
-    });
-    const sprite = new THREE.Sprite(material);
-    const s = 4 + Math.random() * 5;
-    sprite.scale.set(s, s * 0.6, 1);
-    sprite.position.set(
-      THREE.MathUtils.lerp(DANCEFLOOR.minX - 2, HALL.maxX, Math.random()),
-      0.8 + Math.random() * 3.2,
-      THREE.MathUtils.lerp(HALL.minZ + 1, HALL.maxZ - 1, Math.random()),
-    );
-    sprite.userData.drift = new THREE.Vector3((Math.random() - 0.5) * 0.15, 0, (Math.random() - 0.5) * 0.1);
-    scene.add(sprite);
-    return sprite;
-  });
+/** The spotlight behind the DJ is the only one that casts shadows: it draws the crowd's outlines. */
+function createBacklight(scene) {
+  const light = new THREE.SpotLight(0xffffff, 0, 34, 0.98, 0.45, 1.1);
+  light.position.set(WALLS.minX + 0.5, 5.25, BOOTH.z);
+  light.target.position.set(1.5, 0.2, HALL.centreZ);
+  light.castShadow = true;
+  light.shadow.mapSize.set(2048, 2048);
+  light.shadow.camera.near = 1;
+  light.shadow.camera.far = 32;
+  light.shadow.bias = -0.0006;
+  light.shadow.normalBias = 0.02;
+  light.shadow.radius = 2;
+  scene.add(light, light.target);
+  return light;
 }
 
 /**
  * The whole light show, driven by the music's beat clock.
  * @param {THREE.Scene} scene
- * @param {THREE.Object3D[]} movingHeads
+ * @param {{ movingHeads: object[], smiley: THREE.Mesh, noise: THREE.Data3DTexture }} options
  */
-export function createLightRig(scene, movingHeads) {
-  scene.add(new THREE.AmbientLight(0x1a2036, 0.6));
-  const entrance = new THREE.PointLight(0xff9a40, 6, 9, 1.6);
-  entrance.position.set(14.5, 3.2, HALL.centreZ);
-  scene.add(entrance);
-
-  const heads = createMovingHeadRig(movingHeads, scene);
-  // Front bank fires from the booth towards the crowd; the back bank answers from the entrance.
-  const laserBanks = [
-    createLasers(scene, { position: [BOOTH.x + 0.3, 1.35, BOOTH.z], yaw: 0, colour: new THREE.Color(0.1, 1.6, 0.25) }),
-    createLasers(scene, { position: [HALL.maxX - 0.6, 3.6, HALL.centreZ], yaw: Math.PI, colour: new THREE.Color(1.6, 0.1, 0.35) }),
-  ];
-  const washes = createWashes(scene);
-  const smoke = createSmoke(scene);
-  const strobes = [-2, 9].map((x) => {
-    const light = new THREE.PointLight(0xffffff, 0, 40, 1.2);
-    light.position.set(x, TRUSS_HEIGHT + 0.5, HALL.centreZ);
+export function createLightRig(scene, { movingHeads, smiley, noise }) {
+  scene.add(new THREE.HemisphereLight(0x2a3a66, 0x140c14, 0.5));
+  const point = (colour, distance, decay, ...position) => {
+    const light = new THREE.PointLight(colour, 0, distance, decay);
+    light.position.set(...position);
     scene.add(light);
     return light;
+  };
+  const entrance = point(0xff9a40, 9, 1.6, 14.9, 3.2, HALL.centreZ);
+  entrance.intensity = 7;
+  const washes = [
+    point(0xffffff, 15, 1.4, TRUSS.x - 0.7, 4.2, BOOTH.z - 3.3), point(0xffffff, 15, 1.4, TRUSS.x - 0.7, 4.2, BOOTH.z + 3.3),
+    point(0xffffff, 16, 1.4, 4, 4.7, HALL.minZ + 1.2), point(0xffffff, 16, 1.4, 4, 4.7, HALL.maxZ - 1.2),
+  ];
+  const neon = point(SMILEY_YELLOW, 9, 1.4, WALLS.minX + 0.7, 3, BOOTH.z);
+  const strobe = point(0xffffff, 40, 1.1, 1, 5.2, HALL.centreZ);
+  const backlight = createBacklight(scene);
+  const spots = movingHeads.map((head) => {
+    const spot = new THREE.SpotLight(0xffffff, 0, 24, 0.075, 0.6, 0.6);
+    spot.position.copy(head.origin);
+    scene.add(spot, spot.target);
+    return spot;
   });
+
+  // Lasers fire over people's heads, as the safety rules ask: from the speaker walls and the door.
+  const laserSources = [
+    { origin: new THREE.Vector3(BOOTH.x + 0.1, 2.72, BOOTH.z - 3.15), yaw: 0.16 },
+    { origin: new THREE.Vector3(BOOTH.x + 0.1, 2.72, BOOTH.z + 3.15), yaw: -0.16 },
+    { origin: new THREE.Vector3(HALL.maxX - 0.3, 3.9, HALL.centreZ), yaw: Math.PI },
+  ];
+  const lasers = createLasers({
+    capacity: laserSources.length * LASERS_PER_BANK, noise, sheetOrigin: new THREE.Vector3(BOOTH.x - 1.2, 2.5, BOOTH.z),
+  });
+  scene.add(...lasers.objects);
+
+  // What the haze needs to know, read by post.js. Colours are the light scattered per metre.
+  const haze = {
+    heads: movingHeads.map((head) => ({ origin: head.origin, direction: head.direction, colour: new THREE.Color(), length: 10 })),
+    glows: [...washes, neon, entrance].map((light) => ({ origin: light.position, colour: new THREE.Color() })),
+    key: { light: backlight, colour: new THREE.Color() },
+    flash: 0,
+  };
+  const mood = { rim: new THREE.Color(), blacklight: 0.1 };
+
   const target = new THREE.Vector3();
-  const washColour = new THREE.Color();
-  const smokeMinX = DANCEFLOOR.minX - 2;
+  const direction = new THREE.Vector3();
+  const colour = new THREE.Color();
+  const palette = PALETTES[0].map((c) => c.clone());
+  const headLevel = movingHeads.map(() => 0);
+  let backLevel = 0;
+  let neonLevel = 0;
+  let washLevel = 0;
   let strobeEnabled = true;
 
+  function updateHeads(show, beat, kick, ease) {
+    movingHeads.forEach((head, i) => {
+      const side = i < movingHeads.length / 2 ? -1 : 1;
+      HEAD_MOVES[show.section](i, side, beat, target, show.progress);
+      head.aim(target, ease(show.section === 'drop' ? 5 : 2.5));
+      // In the drop, odd and even fixtures answer each other every two beats.
+      const answer = Math.floor(beat / 2) % 2 === i % 2 ? 1 : 0.25;
+      const goal = { drop: answer * (0.65 + 0.35 * kick), groove: 0.55, breakdown: 0.16, build: 0.3 + 0.7 * show.progress }[show.section];
+      headLevel[i] += (goal - headLevel[i]) * ease(14);
+      colour.copy(palette[2]).lerp(WHITE, i % 2 ? 0.55 : 0.05);
+      const length = distanceToWall(head.origin, head.direction);
+      spots[i].color.copy(colour);
+      spots[i].intensity = 13 * headLevel[i];
+      spots[i].target.position.copy(head.origin).addScaledVector(head.direction, 5);
+      head.lens.color.copy(colour).multiplyScalar(0.05 + 7 * headLevel[i]);
+      haze.heads[i].colour.copy(colour).multiplyScalar(headLevel[i]);
+      haze.heads[i].length = length;
+    });
+  }
+
+  function updateLasers(show, beat, kick, time, pixel) {
+    lasers.begin();
+    const { section, phraseBar, progress } = show;
+    const level = [
+      section === 'drop' ? 1 : section === 'build' ? 0.35 * progress : 0,
+      section === 'drop' ? 1 : section === 'build' ? 0.35 * progress : 0,
+      (section === 'drop' && phraseBar >= 4) || section === 'groove' ? 0.8 : 0,
+    ];
+    laserSources.forEach(({ origin, yaw }, bank) => {
+      if (level[bank] < 0.02) return;
+      colour.copy(palette[3]).multiplyScalar(level[bank] * (3.2 + 2.4 * kick));
+      if (bank === 2) colour.setRGB(level[2] * 5, level[2] * 0.25, level[2] * 0.9);
+      const open = section === 'build' ? progress : 0.75 + 0.25 * Math.sin(beat * Math.PI / 8 + bank);
+      const swing = Math.sin(beat * Math.PI / 8 + bank * 1.6);
+      for (let i = 0; i < LASERS_PER_BANK; i += 1) {
+        const spread = (i / (LASERS_PER_BANK - 1) - 0.5) * 1.05 * open;
+        const angle = yaw + spread + swing * 0.12;
+        const pitch = (bank === 2 ? -0.02 : 0.03) + (bank === 2 ? 0.028 : 0.055) * Math.sin(beat * Math.PI / 4 + spread * 5);
+        direction.set(Math.cos(angle) * Math.cos(pitch), Math.sin(pitch), Math.sin(angle) * Math.cos(pitch));
+        lasers.add(origin, direction, colour);
+      }
+    });
+    const sky = section === 'breakdown' ? Math.min(1, progress * 4) : section === 'build' ? 1 - progress : 0;
+    lasers.sheet.material.uniforms.uColour.value.copy(palette[3]).multiplyScalar(0.55 * sky);
+    lasers.sheet.rotation.z = 0.012 * Math.sin(beat * 0.3);
+    lasers.end(time, pixel);
+  }
+
   return {
+    haze, mood, backlight,
     setStrobe(enabled) { strobeEnabled = enabled; },
     /**
      * @param {number} beat beats since the track started (fractional)
      * @param {number} delta seconds since last frame
+     * @param {number} time seconds, for the drifting smoke
+     * @param {number} pixel size of a pixel one metre away
      */
-    update(beat, delta) {
-      const bar = Math.floor(beat / 4);
-      const inBeat = beat % 1;
-      const kick = Math.exp(-inBeat * 6);
-      const section = bar % 16; // 16-bar phrases: build, drop, breakdown
+    update(beat, delta, time, pixel) {
+      const show = showAt(beat);
+      const kick = kickAt(beat);
+      const ease = (speed) => 1 - Math.exp(-speed * delta);
+      const goal = PALETTES[Math.floor(show.bar / BARS_PER_PHRASE) % PALETTES.length];
+      palette.forEach((c, i) => c.lerp(show.section === 'breakdown' && i < 2 ? UV : goal[i], ease(2)));
 
-      heads.forEach((h, i) => {
-        const t = beat * 0.25 + h.phase;
-        target.set(
-          THREE.MathUtils.lerp(DANCEFLOOR.minX, DANCEFLOOR.maxX, 0.5 + 0.45 * Math.sin(t * 1.3)),
-          0,
-          HALL.centreZ + 4.2 * Math.sin(t * 0.9 + i),
-        );
-        h.beam.lookAt(target);
-        h.spot.target.position.copy(target);
-        h.colour.setHSL(((bar + i * 4) % 16) / 16, 0.9, 0.6);
-        h.material.uniforms.uColour.value.copy(h.colour);
-        h.spot.color.copy(h.colour);
-        const on = section < 12 ? 1 : 0.35;
-        h.material.uniforms.uIntensity.value = (0.35 + 0.35 * kick) * on;
-        h.spot.intensity = 70 * on;
+      updateHeads(show, beat, kick, ease);
+      updateLasers(show, beat, kick, time, pixel);
+
+      const back = { drop: 0.55 + 0.75 * kick, groove: 0.45 + 0.3 * kick, breakdown: 0.3, build: 0.3 + 0.8 * show.progress }[show.section];
+      backLevel += (back - backLevel) * ease(18);
+      backlight.color.copy(palette[0]).lerp(WHITE, 0.12);
+      backlight.intensity = 95 * backLevel;
+      haze.key.colour.copy(backlight.color).multiplyScalar(backLevel);
+
+      const wash = { drop: 0.35 + 0.75 * kick, groove: 0.4 + 0.4 * kick, breakdown: 0.4, build: 0.25 + 0.4 * kick }[show.section];
+      washLevel += (wash - washLevel) * ease(20);
+      washes.forEach((light, i) => {
+        light.color.copy(i % 2 ? palette[1] : palette[0]);
+        light.intensity = (i < 2 ? 16 : 13) * washLevel;
+        haze.glows[i].colour.copy(light.color).multiplyScalar(washLevel);
       });
 
-      // Front lasers in bars 4-11, back lasers in bars 8-15: they overlap at the peak.
-      laserBanks.forEach((bank, b) => {
-        const on = b === 0 ? section >= 4 && section < 12 : section >= 8;
-        bank.group.visible = on;
-        if (!on) return;
-        const sweep = Math.sin(beat * Math.PI * 0.25 + b * 1.3);
-        const tilt = b === 0 ? 0.04 : -0.1; // the back bank hangs high, so it aims down at the crowd
-        bank.beams.forEach((beam) => {
-          beam.rotation.set(0, beam.userData.spread + sweep * 0.25,
-            tilt + 0.12 * Math.sin(beat * 0.5 + beam.userData.spread * 3));
-        });
-        bank.material.opacity = 0.4 + 0.3 * kick;
-      });
+      // The neon is the only thing left burning in the breakdown.
+      const buzz = 0.96 + 0.04 * Math.sin(time * 47);
+      const glow = { drop: 0.55 + 0.45 * kick, groove: 0.6 + 0.2 * kick, breakdown: 1, build: 0.75 }[show.section];
+      neonLevel += (glow * buzz - neonLevel) * ease(20);
+      neon.intensity = 9 * neonLevel;
+      smiley.material.color.copy(SMILEY_YELLOW).multiplyScalar(5.5 * neonLevel);
+      haze.glows[washes.length].colour.copy(SMILEY_YELLOW).multiplyScalar(0.55 * neonLevel);
+      haze.glows[washes.length + 1].colour.copy(entrance.color).multiplyScalar(0.4);
 
-      washes.forEach((light, i) => { light.intensity = (i < 2 ? 26 : 18) * (0.3 + 0.7 * kick); });
+      // Two bars of strobe in the middle of the drop, never in the first one: people need a warning.
+      const strobing = strobeEnabled && show.bar >= BARS_PER_PHRASE && show.section === 'drop'
+        && show.phraseBar >= 4 && show.phraseBar < 6;
+      haze.flash = strobing && (beat * 4) % 1 < 0.16 ? 1 : 0;
+      strobe.intensity = 420 * haze.flash;
 
-      const strobeOn = strobeEnabled && section >= 8 && section < 10;
-      const flash = strobeOn && (beat * 4) % 1 < 0.12 ? 900 : 0;
-      strobes.forEach((light) => { light.intensity = flash; });
-
-      washColour.setHex(WASH_COLOURS[bar % WASH_COLOURS.length]);
-      smoke.forEach((sprite) => {
-        sprite.position.addScaledVector(sprite.userData.drift, delta);
-        const p = sprite.position;
-        if (p.x > HALL.maxX) p.x = smokeMinX;
-        if (p.x < smokeMinX) p.x = HALL.maxX;
-        if (p.z > HALL.maxZ - 1) p.z = HALL.minZ + 1;
-        if (p.z < HALL.minZ + 1) p.z = HALL.maxZ - 1;
-        sprite.material.color.copy(washColour).multiplyScalar(0.25 + 0.25 * kick);
-        sprite.material.rotation += delta * 0.02;
-      });
+      mood.rim.copy(backlight.color).multiplyScalar(0.9 * backLevel);
+      mood.blacklight = show.section === 'breakdown' ? 0.5 : 0.08 + 0.1 * kick;
     },
   };
 }

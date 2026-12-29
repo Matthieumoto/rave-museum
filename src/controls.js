@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { EYE_HEIGHT, WALK } from './scene/layout.js';
+import { pushOut } from './scene/crowd/packing.js';
 
 const SPEED = 2.6; // m/s, a slow walk through a crowd
+const SQUEEZE_SPEED = 1.5; // m/s, when dancers have to make room
+const BODY_RADIUS = 0.28;
 const BOB_FREQ = 9;
 const BOB_AMOUNT = 0.035;
 
@@ -16,6 +19,10 @@ export function createWalkControls(camera, element) {
   const keys = new Set();
   const forward = new THREE.Vector3();
   const right = new THREE.Vector3();
+  const place = { x: 0, z: 0 };
+  let boxes = [];
+  let collideWithCrowd = () => false;
+  let speed = SPEED;
   let bob = 0;
 
   const onKey = (down) => (event) => {
@@ -33,6 +40,11 @@ export function createWalkControls(camera, element) {
   return {
     controls,
     lock() { controls.lock(); },
+    /**
+     * @param {Array<{ minX: number, maxX: number, minZ: number, maxZ: number }>} solidBoxes
+     * @param {(position: { x: number, z: number }) => boolean} collide keeps out of the dancers
+     */
+    setObstacles(solidBoxes, collide) { boxes = solidBoxes; collideWithCrowd = collide; },
     /** @param {number} delta */
     update(delta) {
       const ahead = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0)
@@ -44,11 +56,16 @@ export function createWalkControls(camera, element) {
         camera.getWorldDirection(forward);
         forward.y = 0; forward.normalize();
         right.crossVectors(forward, camera.up).normalize();
-        const step = SPEED * delta / Math.hypot(ahead, side);
+        const step = speed * delta / Math.hypot(ahead, side);
         camera.position.addScaledVector(forward, ahead * step).addScaledVector(right, side * step);
-        camera.position.x = THREE.MathUtils.clamp(camera.position.x, WALK.minX, WALK.maxX);
-        camera.position.z = THREE.MathUtils.clamp(camera.position.z, WALK.minZ, WALK.maxZ);
-        bob += delta * BOB_FREQ;
+        place.x = camera.position.x;
+        place.z = camera.position.z;
+        const squeezed = collideWithCrowd(place);
+        pushOut(place, BODY_RADIUS, boxes);
+        speed += ((squeezed ? SQUEEZE_SPEED : SPEED) - speed) * Math.min(1, delta * 6);
+        camera.position.x = THREE.MathUtils.clamp(place.x, WALK.minX, WALK.maxX);
+        camera.position.z = THREE.MathUtils.clamp(place.z, WALK.minZ, WALK.maxZ);
+        bob += delta * BOB_FREQ * (speed / SPEED);
       }
       camera.position.y = EYE_HEIGHT + (moving ? Math.sin(bob) * BOB_AMOUNT : 0);
     },

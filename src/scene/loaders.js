@@ -55,3 +55,29 @@ export async function placeProp(name, size, position, rotationY = 0) {
   prop.rotation.y = rotationY;
   return prop;
 }
+
+/**
+ * Place many copies of a model with one draw call per material.
+ * @param {string} name
+ * @param {{ height?: number, width?: number, depth?: number }} size
+ * @param {Array<{ position: [number, number, number], rotationY?: number }>} places
+ * @returns {Promise<THREE.InstancedMesh[]>}
+ */
+export async function placeMany(name, size, places) {
+  const model = await placeProp(name, size, [0, 0, 0]);
+  model.updateMatrixWorld(true);
+  const up = new THREE.Vector3(0, 1, 0);
+  const one = new THREE.Vector3(1, 1, 1);
+  const matrices = places.map(({ position, rotationY = 0 }) => new THREE.Matrix4().compose(
+    new THREE.Vector3(...position), new THREE.Quaternion().setFromAxisAngle(up, rotationY), one));
+  const meshes = [];
+  const matrix = new THREE.Matrix4();
+  model.traverse((node) => {
+    if (!node.isMesh) return;
+    const copies = new THREE.InstancedMesh(node.geometry, node.material, places.length);
+    matrices.forEach((place, i) => copies.setMatrixAt(i, matrix.multiplyMatrices(place, node.matrixWorld)));
+    copies.receiveShadow = true;
+    meshes.push(copies);
+  });
+  return meshes;
+}

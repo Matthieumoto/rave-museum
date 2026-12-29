@@ -2,12 +2,14 @@ import * as THREE from 'three';
 import { createWarehouse } from './scene/warehouse.js';
 import { createStage } from './scene/stage.js';
 import { createLightRig } from './scene/lights.js';
-import { createCrowd } from './scene/crowd.js';
+import { createCrowd } from './scene/crowd/index.js';
+import { createSmokeNoise } from './scene/smoke.js';
 import { createCity } from './scene/city.js';
+import { ARCHIVES } from './archives/data.js';
 import { createHunt } from './archives/hunt.js';
 import { createHuntUI } from './archives/ui.js';
-import { createAudio } from './scene/audio.js';
-import { START } from './scene/layout.js';
+import { BPM, createAudio } from './scene/audio.js';
+import { BOOTH, PILLARS, START } from './scene/layout.js';
 import { createWalkControls } from './controls.js';
 import { createPost } from './post.js';
 
@@ -18,35 +20,53 @@ const hud = document.getElementById('hud');
 const pause = document.getElementById('pause');
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.1;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x020306);
-scene.fog = new THREE.FogExp2(0x05070d, 0.045);
 
 const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 400);
 camera.position.set(...START.position);
 camera.lookAt(...START.lookAt);
 
 const walk = createWalkControls(camera, canvas);
-const post = createPost(renderer, scene, camera);
+const noise = createSmokeNoise();
+const post = createPost(renderer, scene, camera, noise);
 const audio = createAudio();
 const timer = new THREE.Timer();
+let stage = null;
 let lights = null;
 let crowd = null;
 let hunt = null;
 const huntUI = createHuntUI();
 let entered = false;
 let dawnShown = false;
+const DJ = new THREE.Vector3(BOOTH.x, 1.5, BOOTH.z);
+
+/** One soft picture of the empty hall, so metal and plastic have something to reflect. */
+function captureReflections() {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(scene, 0.03, 0.1, 60, { position: new THREE.Vector3(0, 2.2, -6) }).texture;
+  scene.environmentIntensity = 0.6;
+  pmrem.dispose();
+}
 
 async function build() {
-  const [warehouse, stage] = await Promise.all([createWarehouse(), createStage()]);
+  const [warehouse, builtStage] = await Promise.all([createWarehouse(), createStage()]);
+  stage = builtStage;
   scene.add(createCity(), warehouse, stage.group);
-  lights = createLightRig(scene, stage.movingHeads);
-  crowd = await createCrowd(scene);
+  lights = createLightRig(scene, { ...stage, noise });
+  lights.update(0, 1, 0, post.pixel);
+  captureReflections();
+  const boxes = [...PILLARS, ...stage.boxes];
+  // Nobody dances on an archive, or right in front of one.
+  const keepClear = ARCHIVES.map(({ place: { position: [x, , z] } }) => ({ x, z, radius: 0.6 }));
+  crowd = await createCrowd(scene, { boxes, keepClear, decks: stage.decks });
+  walk.setObstacles(boxes, crowd.collide);
+  post.setLights(lights.haze);
   hunt = createHunt(scene, camera, {
     onNear: (archive) => huntUI.near(archive),
     onProgress: (found, total) => huntUI.progress(found, total),
@@ -86,15 +106,26 @@ function enter(withStrobe) {
   walk.lock();
 }
 
+/** Move the whole party to a moment of the music, without drawing it. */
+function advance(beat, delta, time) {
+  walk.update(delta);
+  audio.listen(camera.position.distanceTo(DJ));
+  lights?.update(beat, delta, time, post.pixel);
+  stage?.update(delta);
+  if (crowd) {
+    crowd.mood.rim.value.copy(lights.mood.rim);
+    crowd.mood.blacklight.value = lights.mood.blacklight;
+    crowd.update(beat, delta, camera);
+  }
+  if (entered && !huntUI.cardOpen) hunt?.update(time);
+}
+
 function frame() {
   timer.update();
   const delta = Math.min(timer.getDelta(), 0.1);
   const time = timer.getElapsed();
-  walk.update(delta);
-  lights?.update(audio.beat(time), delta);
-  crowd?.update(delta);
-  if (entered && !huntUI.cardOpen) hunt?.update(time);
-  post.render(time);
+  advance(audio.beat(time), delta, time);
+  post.render(time, delta);
 }
 
 build()
@@ -145,9 +176,21 @@ addEventListener('keydown', (event) => {
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-  post.resize(innerWidth, innerHeight);
+  post.resize();
 });
 renderer.setAnimationLoop(frame);
 
-if (import.meta.env.DEV) window.__rave = { camera, scene, renderer, THREE, get hunt() { return hunt; } };
+if (import.meta.env.DEV) {
+  window.__rave = {
+    camera, scene, renderer, post, audio, THREE,
+    /** Jump to a beat, a few seconds of run-up included, and draw one picture (tests, screenshots). */
+    step(beat, runUp = 48) {
+      const delta = 1 / 24;
+      for (let i = runUp; i >= 0; i -= 1) advance(Math.max(0, beat - i * delta * (BPM / 60)), delta, (beat * 60) / BPM - i * delta);
+      renderer.info.autoReset = false;
+      renderer.info.reset();
+      post.render((beat * 60) / BPM, delta);
+    },
+    get hunt() { return hunt; }, get crowd() { return crowd; }, get lights() { return lights; }, get stage() { return stage; },
+  };
+}
